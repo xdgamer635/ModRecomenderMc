@@ -1,3 +1,5 @@
+Python 3.13.2 (tags/v3.13.2:4f8bb39, Feb  4 2025, 15:23:48) [MSC v.1942 64 bit (AMD64)] on win32
+Type "help", "copyright", "credits" or "license()" for more information.
 import ctypes
 import json
 import os
@@ -89,7 +91,6 @@ def obtener_mods_compatibles(hw, version, loader):
     ram = hw["ram_gb"]
     es_gama_baja = ram <= 4.5
 
-    # Versiones antiguas (1.12.2 / 1.8.9)
     if version in ["1.12.2", "1.8.9"]:
         if loader != "Forge":
             return [], f"⚠ {loader} no existe en {version}. Cambia el cargador a Forge para esta versión."
@@ -101,7 +102,6 @@ def obtener_mods_compatibles(hw, version, loader):
         ]
         return mods, "En versiones clásicas (1.12.2 / 1.8.9) debes usar Forge + OptiFine."
 
-    # Versiones intermedias (1.16.5 / 1.18.2 / 1.19.2)
     if version in ["1.19.2", "1.18.2", "1.16.5"]:
         if loader == "NeoForge":
             return [], f"⚠ NeoForge nació en Minecraft 1.20.1. Elige Fabric o Forge para {version}."
@@ -114,7 +114,7 @@ def obtener_mods_compatibles(hw, version, loader):
                 {"nombre": "LazyDFU", "slug": "lazydfu", "desc": "Arranca el juego más rápido"}
             ]
             return mods, "Fabric te dará los mejores FPS en esta versión."
-        else:  # Forge
+        else:
             mods = [
                 {"nombre": "Rubidium", "slug": "rubidium", "desc": "Alternativa a Sodium para Forge"},
                 {"nombre": "FerriteCore", "slug": "ferrite-core", "desc": "Ahorra memoria RAM"},
@@ -123,7 +123,6 @@ def obtener_mods_compatibles(hw, version, loader):
             ]
             return mods, "En Forge 1.16-1.19 usa Rubidium + FerriteCore en lugar de OptiFine."
 
-    # Versiones modernas (1.20.1 / 1.21.x)
     if loader == "Fabric":
         mods = [
             {"nombre": "Fabric API", "slug": "fabric-api", "desc": "Requisito base obligatorio"},
@@ -154,7 +153,7 @@ def obtener_mods_compatibles(hw, version, loader):
         if es_gama_baja:
             nota += " (Ojo: consume un poco más de RAM que Fabric)."
 
-    else:  # Forge en 1.20.1 / 1.21.x
+    else:
         mods = [
             {"nombre": "Embeddium", "slug": "embeddium", "desc": "El mejor mod de FPS para Forge"},
             {"nombre": "FerriteCore", "slug": "ferrite-core", "desc": "Reduce el consumo de memoria RAM"},
@@ -166,7 +165,7 @@ def obtener_mods_compatibles(hw, version, loader):
 
     return mods, nota
 
-# --- 3. CONEXIÓN A MODRINTH PARA DESCARGAR .JAR O CREAR .MRPACK ---
+# --- 3. CONEXIÓN A MODRINTH ---
 def consultar_mod_modrinth(slug, version_mc, loader_str):
     base = "https://api." + "modrinth.com"
     ruta = f"/v2/project/{slug}/version"
@@ -175,14 +174,13 @@ def consultar_mod_modrinth(slug, version_mc, loader_str):
         "loaders": f'["{loader_str.lower()}"]'
     })
     url = f"{base}{ruta}?{query}"
-    headers = {"User-Agent": "OptimizadorMC-PythonApp/2.0"}
+    headers = {"User-Agent": "OptimizadorMC-PythonApp/2.1"}
     
     req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=15) as resp:
         datos = json.loads(resp.read().decode("utf-8"))
         if not datos:
             return None
-        # Buscar el archivo primario .jar
         archivos = datos[0].get("files", [])
         for f in archivos:
             if f.get("primary", False):
@@ -190,7 +188,7 @@ def consultar_mod_modrinth(slug, version_mc, loader_str):
         return archivos[0] if archivos else None
 
 def obtener_dependencia_loader(version_mc, loader):
-    headers = {"User-Agent": "OptimizadorMC-PythonApp/2.0"}
+    headers = {"User-Agent": "OptimizadorMC-PythonApp/2.1"}
     if loader == "Fabric":
         try:
             url = "https://meta." + "fabricmc.net/v2/versions/loader"
@@ -205,12 +203,13 @@ def obtener_dependencia_loader(version_mc, loader):
     else:
         return "forge", "47.3.0" if version_mc == "1.20.1" else "52.0.0"
 
-# --- 4. INTERFAZ GRÁFICA ---
+# --- 4. INTERFAZ GRÁFICA RESPONSIVA (CON SCROLLBAR AUTOMÁTICO) ---
 class AppRecomendador:
     def __init__(self, root):
         self.root = root
-        self.root.title("Optimizador & Recomendador de Mods Minecraft")
-        self.root.geometry("690x720")
+        self.root.title("ModRecomenderMC - Optimizador de Minecraft")
+        self.root.geometry("690x680")
+        self.root.minsize(480, 420)  # Tamaño mínimo seguro para que no se rompa
         self.root.configure(bg="#1e1e2e")
         
         self.hw = detectar_hardware()
@@ -223,14 +222,52 @@ class AppRecomendador:
         self.var_loader = tk.StringVar(value=self.ideal["loader_ideal"])
         self.mods_actuales = []
 
+        self.configurar_scroll()
         self.crear_interfaz()
         self.actualizar_pantalla()
 
+    def configurar_scroll(self):
+        # Contenedor principal con barra de desplazamiento vertical
+        self.canvas = tk.Canvas(self.root, bg="#1e1e2e", highlightthickness=0)
+        self.scrollbar = ttk.Scrollbar(self.root, orient="vertical", command=self.canvas.yview)
+        self.scrollable_frame = tk.Frame(self.canvas, bg="#1e1e2e")
+
+        self.scrollable_frame.bind(
+            "<Configure>",
+            lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        )
+
+        self.canvas_window = self.canvas.create_window((0, 0), window=self.scrollable_frame, anchor="nw")
+        self.canvas.configure(yscrollcommand=self.scrollbar.set)
+
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.scrollbar.pack(side="right", fill="y")
+
+        # Ajustar el ancho del contenido cuando el usuario redimensiona la ventana
+        self.canvas.bind("<Configure>", self.al_redimensionar)
+        # Permitir desplazamiento con la rueda del ratón
+        self.root.bind_all("<MouseWheel>", self.al_usar_rueda)
+
+    def al_redimensionar(self, event):
+        ancho_actual = event.width
+        self.canvas.itemconfig(self.canvas_window, width=ancho_actual)
+        nuevo_wrap = max(350, ancho_actual - 65)
+        self.lbl_nota.config(wraplength=nuevo_wrap)
+        self.lbl_indicador.config(wraplength=nuevo_wrap)
+        self.lbl_hw_info.config(wraplength=nuevo_wrap)
+
+    def al_usar_rueda(self, event):
+        # Solo hacer scroll en la ventana si el ratón no está dentro del cuadro de texto de mods
+        if event.widget != self.txt_mods:
+            self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
     def crear_interfaz(self):
-        tk.Label(self.root, text="Asistente de Optimización Minecraft", font=("Segoe UI", 15, "bold"), bg="#1e1e2e", fg="#cdd6f4").pack(pady=(10, 5))
+        contenedor = self.scrollable_frame
+
+        tk.Label(contenedor, text="Asistente de Optimización Minecraft", font=("Segoe UI", 15, "bold"), bg="#1e1e2e", fg="#cdd6f4").pack(pady=(10, 5))
 
         # 1. Hardware Detectado
-        frame_hw = tk.LabelFrame(self.root, text=" 1. Componentes de esta PC ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#89b4fa", padx=10, pady=6)
+        frame_hw = tk.LabelFrame(contenedor, text=" 1. Componentes de esta PC ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#89b4fa", padx=10, pady=6)
         frame_hw.pack(fill="x", padx=15, pady=4)
 
         info_hw = (
@@ -239,10 +276,11 @@ class AppRecomendador:
             f"• Gráficos: {self.hw['gpu']}\n"
             f"• Diagnóstico: {self.ideal['gama']}"
         )
-        tk.Label(frame_hw, text=info_hw, font=("Segoe UI", 9), bg="#181825", fg="#cdd6f4", justify="left").pack(anchor="w")
+        self.lbl_hw_info = tk.Label(frame_hw, text=info_hw, font=("Segoe UI", 9), bg="#181825", fg="#cdd6f4", justify="left", wraplength=600)
+        self.lbl_hw_info.pack(anchor="w")
 
         # 2. BANNER DORADO DE RECOMENDACIÓN AL 100%
-        frame_dorado = tk.Frame(self.root, bg="#3b331e", highlightbackground="#f9e2af", highlightthickness=2, padx=12, pady=8)
+        frame_dorado = tk.Frame(contenedor, bg="#3b331e", highlightbackground="#f9e2af", highlightthickness=2, padx=12, pady=8)
         frame_dorado.pack(fill="x", padx=15, pady=6)
 
         tk.Label(
@@ -258,43 +296,43 @@ class AppRecomendador:
         ).pack(anchor="w", pady=(2, 0))
 
         # 3. Selector Libre
-        frame_sel = tk.LabelFrame(self.root, text=" 2. Elige la Versión y el Cargador que quieras ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#cdd6f4", padx=10, pady=8)
+        frame_sel = tk.LabelFrame(contenedor, text=" 2. Elige la Versión y el Cargador que quieras ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#cdd6f4", padx=10, pady=8)
         frame_sel.pack(fill="x", padx=15, pady=4)
 
         fila_controles = tk.Frame(frame_sel, bg="#181825")
         fila_controles.pack(fill="x")
 
         tk.Label(fila_controles, text="Versión:", font=("Segoe UI", 9, "bold"), bg="#181825", fg="#cdd6f4").pack(side="left")
-        combo_ver = ttk.Combobox(fila_controles, textvariable=self.var_version, values=self.versiones, state="readonly", width=10, font=("Segoe UI", 10, "bold"))
-        combo_ver.pack(side="left", padx=(6, 18))
+        combo_ver = ttk.Combobox(fila_controles, textvariable=self.var_version, values=self.versiones, state="readonly", width=9, font=("Segoe UI", 10, "bold"))
+        combo_ver.pack(side="left", padx=(5, 12))
         combo_ver.bind("<<ComboboxSelected>>", lambda e: self.actualizar_pantalla())
 
         tk.Label(fila_controles, text="Cargador:", font=("Segoe UI", 9, "bold"), bg="#181825", fg="#cdd6f4").pack(side="left")
-        combo_loader = ttk.Combobox(fila_controles, textvariable=self.var_loader, values=self.loaders, state="readonly", width=11, font=("Segoe UI", 10, "bold"))
-        combo_loader.pack(side="left", padx=(6, 15))
+        combo_loader = ttk.Combobox(fila_controles, textvariable=self.var_loader, values=self.loaders, state="readonly", width=10, font=("Segoe UI", 10, "bold"))
+        combo_loader.pack(side="left", padx=(5, 10))
         combo_loader.bind("<<ComboboxSelected>>", lambda e: self.actualizar_pantalla())
 
         tk.Button(
-            fila_controles, text="★ Volver a la opción 100%", font=("Segoe UI", 8, "bold"),
+            fila_controles, text="★ Opción 100%", font=("Segoe UI", 8, "bold"),
             bg="#f9e2af", fg="#11111b", relief="flat", padx=8, pady=3, command=self.restaurar_ideal
         ).pack(side="right")
 
-        self.lbl_indicador = tk.Label(frame_sel, text="", font=("Segoe UI", 9, "bold"), bg="#181825", fg="#f9e2af")
+        self.lbl_indicador = tk.Label(frame_sel, text="", font=("Segoe UI", 9, "bold"), bg="#181825", fg="#f9e2af", justify="left", wraplength=600)
         self.lbl_indicador.pack(anchor="w", pady=(6, 0))
 
         # 4. Lista de Mods
-        frame_res = tk.LabelFrame(self.root, text=" 3. Mods de Optimización Compatibles ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#a6e3a1", padx=10, pady=8)
-        frame_res.pack(fill="both", expand=True, padx=15, pady=4)
+        frame_res = tk.LabelFrame(contenedor, text=" 3. Mods de Optimización Compatibles ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#a6e3a1", padx=10, pady=8)
+        frame_res.pack(fill="x", padx=15, pady=4)
 
         self.txt_mods = tk.Text(frame_res, height=8, font=("Segoe UI", 9), bg="#11111b", fg="#cdd6f4", relief="flat", padx=10, pady=8)
-        self.txt_mods.pack(fill="both", expand=True)
+        self.txt_mods.pack(fill="x")
 
-        self.lbl_nota = tk.Label(frame_res, text="", font=("Segoe UI", 8, "italic"), bg="#181825", fg="#a6adc8", justify="left", wraplength=630)
+        self.lbl_nota = tk.Label(frame_res, text="", font=("Segoe UI", 8, "italic"), bg="#181825", fg="#a6adc8", justify="left", wraplength=600)
         self.lbl_nota.pack(anchor="w", pady=(6, 0))
 
         # 5. Barra de progreso y las 3 opciones de obtención
-        frame_acciones = tk.LabelFrame(self.root, text=" 4. ¿Cómo prefieres obtener estos mods? ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#fab387", padx=10, pady=8)
-        frame_acciones.pack(fill="x", padx=15, pady=(4, 12))
+        frame_acciones = tk.LabelFrame(contenedor, text=" 4. ¿Cómo prefieres obtener estos mods? ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#fab387", padx=10, pady=8)
+        frame_acciones.pack(fill="x", padx=15, pady=(4, 15))
 
         self.progreso = ttk.Progressbar(frame_acciones, orient="horizontal", mode="determinate")
         self.progreso.pack(fill="x", pady=(0, 4))
@@ -306,22 +344,22 @@ class AppRecomendador:
         fila_botones.pack(fill="x")
 
         self.btn_lista = tk.Button(
-            fila_botones, text="📋 Copiar solo la lista", font=("Segoe UI", 9, "bold"),
-            bg="#89b4fa", fg="#11111b", relief="flat", padx=12, pady=7, command=self.copiar_lista
+            fila_botones, text="📋 Copiar lista", font=("Segoe UI", 9, "bold"),
+            bg="#89b4fa", fg="#11111b", relief="flat", padx=8, pady=7, command=self.copiar_lista
         )
-        self.btn_lista.pack(side="left", expand=True, fill="x", padx=(0, 5))
+        self.btn_lista.pack(side="left", expand=True, fill="x", padx=(0, 4))
 
         self.btn_mrpack = tk.Button(
-            fila_botones, text="📦 Crear archivo .mrpack", font=("Segoe UI", 9, "bold"),
-            bg="#cba6f7", fg="#11111b", relief="flat", padx=12, pady=7, command=self.iniciar_mrpack
+            fila_botones, text="📦 Crear .mrpack", font=("Segoe UI", 9, "bold"),
+            bg="#cba6f7", fg="#11111b", relief="flat", padx=8, pady=7, command=self.iniciar_mrpack
         )
-        self.btn_mrpack.pack(side="left", expand=True, fill="x", padx=5)
+        self.btn_mrpack.pack(side="left", expand=True, fill="x", padx=4)
 
         self.btn_carpeta = tk.Button(
-            fila_botones, text="⬇ Descargar mods en carpeta", font=("Segoe UI", 9, "bold"),
-            bg="#a6e3a1", fg="#11111b", relief="flat", padx=12, pady=7, command=self.iniciar_descarga_carpeta
+            fila_botones, text="⬇ Descargar en carpeta", font=("Segoe UI", 9, "bold"),
+            bg="#a6e3a1", fg="#11111b", relief="flat", padx=8, pady=7, command=self.iniciar_descarga_carpeta
         )
-        self.btn_carpeta.pack(side="left", expand=True, fill="x", padx=(5, 0))
+        self.btn_carpeta.pack(side="left", expand=True, fill="x", padx=(4, 0))
 
     def restaurar_ideal(self):
         self.var_version.set(self.ideal["version_ideal"])
@@ -361,14 +399,12 @@ class AppRecomendador:
         self.btn_mrpack.config(state=estado)
         self.btn_carpeta.config(state=estado)
 
-    # OPCIÓN 1: COPIAR LISTA
     def copiar_lista(self):
         texto = self.txt_mods.get("1.0", tk.END).strip()
         self.root.clipboard_clear()
         self.root.clipboard_append(texto)
         messagebox.showinfo("Lista Copiada", "¡La lista de mods se copió al portapapeles!")
 
-    # OPCIÓN 2: CREAR ARCHIVO .MRPACK
     def iniciar_mrpack(self):
         mods_validos = [m for m in self.mods_actuales if m["slug"]]
         if not mods_validos:
@@ -434,7 +470,6 @@ class AppRecomendador:
         finally:
             self.root.after(0, lambda: self.cambiar_estado_botones("normal"))
 
-    # OPCIÓN 3: DESCARGAR TODOS LOS .JAR EN UNA CARPETA
     def iniciar_descarga_carpeta(self):
         mods_validos = [m for m in self.mods_actuales if m["slug"]]
         if not mods_validos:
@@ -444,38 +479,38 @@ class AppRecomendador:
         carpeta = filedialog.askdirectory(title="Elige la carpeta donde guardar los mods (ej. .minecraft/mods)")
         if not carpeta:
             return
-
-        ver = self.var_version.get()
-        loader = self.var_loader.get()
-        self.cambiar_estado_botones("disabled")
-        threading.Thread(target=self.proceso_descarga_carpeta, args=(mods_validos, ver, loader, carpeta), daemon=True).start()
-
-    def proceso_descarga_carpeta(self, mods, ver, loader, carpeta):
-        total = len(mods)
-        self.root.after(0, lambda: self.progreso.config(maximum=total, value=0))
-        exitosos = 0
-        headers = {"User-Agent": "OptimizadorMC-PythonApp/2.0"}
-
-        for i, mod in enumerate(mods, start=1):
-            self.root.after(0, lambda n=mod["nombre"], idx=i: self.lbl_estado.config(text=f"Descargando ({idx}/{total}): {n}..."))
-            try:
-                info = consultar_mod_modrinth(mod["slug"], ver, loader)
-                if info:
-                    ruta_final = os.path.join(carpeta, info["filename"])
-                    req = urllib.request.Request(info["url"], headers=headers)
-                    with urllib.request.urlopen(req, timeout=30) as resp:
-                        with open(ruta_final, "wb") as f:
-                            f.write(resp.read())
-                    exitosos += 1
-            except Exception:
-                pass
-            self.root.after(0, lambda idx=i: self.progreso.config(value=idx))
-
-        self.root.after(0, lambda: self.lbl_estado.config(text=f"¡Listo! Se descargaron {exitosos} de {total} mods en la carpeta."))
-        self.root.after(0, lambda: self.cambiar_estado_botones("normal"))
-        self.root.after(0, lambda: messagebox.showinfo("Descarga Completa", f"Se descargaron {exitosos} mods en:\n{carpeta}"))
-
-if __name__ == "__main__":
-    root = tk.Tk()
-    app = AppRecomendador(root)
-    root.mainloop()
+... 
+...         ver = self.var_version.get()
+...         loader = self.var_loader.get()
+...         self.cambiar_estado_botones("disabled")
+...         threading.Thread(target=self.proceso_descarga_carpeta, args=(mods_validos, ver, loader, carpeta), daemon=True).start()
+... 
+...     def proceso_descarga_carpeta(self, mods, ver, loader, carpeta):
+...         total = len(mods)
+...         self.root.after(0, lambda: self.progreso.config(maximum=total, value=0))
+...         exitosos = 0
+...         headers = {"User-Agent": "OptimizadorMC-PythonApp/2.1"}
+... 
+...         for i, mod in enumerate(mods, start=1):
+...             self.root.after(0, lambda n=mod["nombre"], idx=i: self.lbl_estado.config(text=f"Descargando ({idx}/{total}): {n}..."))
+...             try:
+...                 info = consultar_mod_modrinth(mod["slug"], ver, loader)
+...                 if info:
+...                     ruta_final = os.path.join(carpeta, info["filename"])
+...                     req = urllib.request.Request(info["url"], headers=headers)
+...                     with urllib.request.urlopen(req, timeout=30) as resp:
+...                         with open(ruta_final, "wb") as f:
+...                             f.write(resp.read())
+...                     exitosos += 1
+...             except Exception:
+...                 pass
+...             self.root.after(0, lambda idx=i: self.progreso.config(value=idx))
+... 
+...         self.root.after(0, lambda: self.lbl_estado.config(text=f"¡Listo! Se descargaron {exitosos} de {total} mods en la carpeta."))
+...         self.root.after(0, lambda: self.cambiar_estado_botones("normal"))
+...         self.root.after(0, lambda: messagebox.showinfo("Descarga Completa", f"Se descargaron {exitosos} mods en:\n{carpeta}"))
+... 
+... if __name__ == "__main__":
+...     root = tk.Tk()
+...     app = AppRecomendador(root)
+...     root.mainloop()
