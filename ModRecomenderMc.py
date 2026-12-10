@@ -53,9 +53,9 @@ def detectar_hardware():
     return {"sistema": sistema, "procesador": procesador, "nucleos": nucleos, "ram_gb": ram_gb, "gpu": gpu}
 
 # ==============================================================================
-# 2. MOTOR DE INTELIGENCIA ARTIFICIAL EXPERTA (INTEGRADO, 0 MB EXTRA DE RAM)
+# 2. MOTOR DE SISTEMA EXPERTO (BASADO EN REGLAS, 0 MB EXTRA DE RAM)
 # ==============================================================================
-class CerebroOptimizacionIA:
+class CerebroSistemaExperto:
     def __init__(self, hw):
         self.hw = hw
         self.ram = hw["ram_gb"]
@@ -69,8 +69,9 @@ class CerebroOptimizacionIA:
         self.cuello_botella = self._detectar_cuello_botella()
 
     def _evaluar_cpu(self):
-        score = 50
-        if any(x in self.cpu_txt for x in ["celeron", "pentium", "atom", "athlon", "dual-core"]):
+        es_gama_baja = any(x in self.cpu_txt for x in ["celeron", "pentium", "atom", "athlon", "dual-core"])
+        
+        if es_gama_baja:
             score = 22
         elif any(x in self.cpu_txt for x in ["i3", "ryzen 3"]):
             score = 48
@@ -78,13 +79,16 @@ class CerebroOptimizacionIA:
             score = 72
         elif any(x in self.cpu_txt for x in ["i7", "i9", "ryzen 7", "ryzen 9"]):
             score = 92
+        else:
+            score = 50
 
         if self.nucleos <= 2:
             score = min(score, 25)
-        elif self.nucleos <= 4:
-            score = min(score + 5, 65)
-        elif self.nucleos >= 8:
-            score = min(score + 10, 98)
+        elif not es_gama_baja:
+            if self.nucleos <= 4:
+                score = min(score + 5, 65)
+            elif self.nucleos >= 8:
+                score = min(score + 10, 98)
         return score
 
     def _evaluar_gpu(self):
@@ -131,7 +135,7 @@ class CerebroOptimizacionIA:
             loader_ideal = "Fabric"
 
         if self.ram <= 4.5:
-            ram_mb = "2048 MB (2 GB)"
+            ram_mb = "1536 MB (1.5 GB)"
         elif self.ram <= 6.5:
             ram_mb = "3072 MB (3 GB)"
         elif self.ram <= 8.5:
@@ -146,7 +150,7 @@ class CerebroOptimizacionIA:
         elif "GPU" in self.cuello_botella:
             estrategia = "Se priorizó Sodium e ImmediatelyFast para acelerar los gráficos integrados sin sobrecargar la tarjeta de video."
         else:
-            estrategia = "Tu equipo está bien balanceado; la IA recomienda aprovechar versiones recientes con altos FPS y soporte para shaders."
+            estrategia = "Tu equipo está bien balanceado; el motor recomienda aprovechar versiones recientes con altos FPS y soporte para shaders."
 
         return {
             "puntaje_global": promedio,
@@ -162,11 +166,11 @@ class CerebroOptimizacionIA:
 
     def generar_options_txt_dinamico(self):
         if self.score_cpu <= 30 or self.score_ram <= 30:
-            chunks, sim_chunks = 6, 5
+            chunks, sim_chunks, max_fps = 6, 5, 60
         elif self.score_cpu <= 60:
-            chunks, sim_chunks = 9, 7
+            chunks, sim_chunks, max_fps = 9, 7, 120
         else:
-            chunks, sim_chunks = 14, 10
+            chunks, sim_chunks, max_fps = 14, 10, 165
 
         if self.score_gpu <= 35:
             graficos, sombras, nubes, particulas, luz = 0, "false", '"false"', 2, "false"
@@ -180,7 +184,7 @@ class CerebroOptimizacionIA:
             f"simulationDistance:{sim_chunks}\n"
             f"graphicsMode:{graficos}\n"
             f"enableVsync:false\n"
-            f"maxFps:165\n"
+            f"maxFps:{max_fps}\n"
             f"particles:{particulas}\n"
             f"entityShadows:{sombras}\n"
             f"ao:{luz}\n"
@@ -190,7 +194,7 @@ class CerebroOptimizacionIA:
             f"mipmapLevels:{2 if self.score_gpu <= 35 else 4}\n"
         )
 
-    def obtener_mods_ia(self, version, loader):
+    def obtener_mods_experto(self, version, loader):
         if version.startswith(("1.12", "1.8", "1.7")):
             if loader != "Forge":
                 return [], f"⚠ {loader} no existe en {version}. Cambia el cargador a Forge."
@@ -228,73 +232,52 @@ class CerebroOptimizacionIA:
                 {"nombre": "Entity Culling", "slug": "entityculling", "desc": "Evita dibujar mobs ocultos"},
                 {"nombre": "ImmediatelyFast", "slug": "immediatelyfast", "desc": "Optimiza menús y texto"}
             ]
-            if self.score_cpu <= 45:
-                mods.append({"nombre": "Noisium", "slug": "noisium", "desc": "IA Extra: Acelera generación de mundo en tu CPU"})
-            if version == "1.20.1":
-                mods.append({"nombre": "Starlight", "slug": "starlight", "desc": "Motor de luz ultrarrápido"})
-            else:
-                mods.append({"nombre": "BadOptimizations", "slug": "badoptimizations", "desc": "Optimiza procesos internos"})
-            if self.score_gpu >= 65:
-                mods.append({"nombre": "Iris Shaders", "slug": "iris", "desc": "IA Extra: Tu GPU soporta shaders ligeros"})
-            nota = "Selección ajustada por el motor IA según tus puntajes de CPU, GPU y RAM."
+            if self.score_cpu <= 35:
+                mods.append({"nombre": "Noisium", "slug": "noisium", "desc": "Acelera la generación de chunks en CPUs lentos"})
+            return mods, "Combinación máxima de rendimiento en Fabric moderno."
 
-        elif loader == "NeoForge":
+        if loader == "NeoForge":
             mods = [
-                {"nombre": "Sodium", "slug": "sodium", "desc": "Motor gráfico rápido"},
-                {"nombre": "Lithium", "slug": "lithium", "desc": "Optimización de mundo en CPU"},
-                {"nombre": "FerriteCore", "slug": "ferrite-core", "desc": "Ahorro de RAM"},
-                {"nombre": "ImmediatelyFast", "slug": "immediatelyfast", "desc": "Optimiza interfaces"},
+                {"nombre": "Sodium", "slug": "sodium", "desc": "Optimiza el renderizado en GPU"},
+                {"nombre": "Lithium", "slug": "lithium", "desc": "Optimiza lógica del servidor y CPU"},
+                {"nombre": "FerriteCore", "slug": "ferrite-core", "desc": "Reduce el consumo de memoria RAM"},
                 {"nombre": "Entity Culling", "slug": "entityculling", "desc": "Oculta entidades fuera de vista"},
-                {"nombre": "ModernFix", "slug": "modernfix", "desc": "Acelera carga y ahorra memoria"}
+                {"nombre": "ImmediatelyFast", "slug": "immediatelyfast", "desc": "Acelera renderizado de interfaz"}
             ]
-            nota = "NeoForge es ideal si agregarás mods grandes, aunque exige más recursos que Fabric."
-        else:
-            mods = [
-                {"nombre": "Embeddium", "slug": "embeddium", "desc": "Motor de FPS para Forge"},
-                {"nombre": "FerriteCore", "slug": "ferrite-core", "desc": "Ahorra memoria RAM"},
-                {"nombre": "Entity Culling", "slug": "entityculling", "desc": "Oculta mobs detrás de paredes"},
-                {"nombre": "ImmediatelyFast", "slug": "immediatelyfast", "desc": "Acelera menús e inventario"},
-                {"nombre": "ModernFix", "slug": "modernfix", "desc": "Reduce consumo de RAM"}
-            ]
-            nota = "Forge funciona bien en 1.20.1; para versiones más nuevas se recomienda Fabric o NeoForge."
+            return mods, "NeoForge moderno cuenta con soporte oficial de Sodium y Lithium."
 
-        return mods, nota
+        return [
+            {"nombre": "Embeddium", "slug": "embeddium", "desc": "Alternativa estable a Sodium en Forge"},
+            {"nombre": "FerriteCore", "slug": "ferrite-core", "desc": "Ahorra memoria RAM"},
+            {"nombre": "Entity Culling", "slug": "entityculling", "desc": "Mejora FPS con muchas entidades"},
+            {"nombre": "ModernFix", "slug": "modernfix", "desc": "Corrige fugas de memoria y acelera carga"}
+        ], "En Forge 1.20+, Embeddium + ModernFix es la mejor opción."
 
     def evaluar_combinacion(self, version, loader, ideal):
         if version.startswith(("1.12", "1.8", "1.7")) and loader != "Forge":
-            return 0, "#f38ba8", "0 FPS", f"✖ 0% Compatible: {loader} no existe en {version}. Cambia a Forge."
-        if version.startswith(("1.19", "1.18", "1.17", "1.16", "1.15", "1.14")) and loader == "NeoForge":
-            return 0, "#f38ba8", "0 FPS", f"✖ 0% Compatible: NeoForge nació en 1.20.1."
+            return 0, "#f38ba8", "0 FPS", f"✖ {loader} no es compatible con Minecraft {version}."
+        if loader == "NeoForge" and not version.startswith(("1.20", "1.21", "26.")):
+            return 0, "#f38ba8", "0 FPS", f"✖ NeoForge no existe para Minecraft {version}."
 
         if version == ideal["version_ideal"] and loader == ideal["loader_ideal"]:
             porcentaje = 100
+            color = "#a6e3a1"
+            estado = "✔ Combinación óptima garantizada para las especificaciones de tu PC."
+        elif loader == "Fabric":
+            porcentaje = 85
+            color = "#f9e2af"
+            estado = "⚠ Buena opción, aunque la versión elegida exige un poco más a tu equipo."
         else:
-            porcentaje = 95
-            if version.startswith(("1.21", "26.")) and (self.score_cpu <= 35 or self.score_ram <= 35):
-                porcentaje -= 25
-            if loader in ["NeoForge", "Forge"] and not version.startswith(("1.12", "1.8", "1.7")):
-                porcentaje -= 18 if (self.score_ram <= 35 or self.score_cpu <= 35) else 8
+            porcentaje = 65
+            color = "#fab387"
+            estado = "⚠ Cargador más pesado; podrías perder FPS frente a Fabric."
 
-        porcentaje = max(15, min(100, porcentaje))
-
-        base_fps = int((self.score_cpu * 1.4) + (self.score_gpu * 1.3))
+        base_fps = int(ideal["puntaje_global"] * 1.4)
         if loader != "Fabric":
-            base_fps = int(base_fps * 0.78)
-        if version.startswith(("1.21", "26.")) and self.score_cpu <= 35:
-            base_fps = int(base_fps * 0.80)
+            base_fps = int(base_fps * 0.75)
 
-        fps_min = max(25, int(base_fps * 0.75))
-        fps_max = max(40, int(base_fps * 1.15))
-        fps_texto = f"~{fps_min} a {fps_max} FPS"
-
-        if porcentaje == 100:
-            return porcentaje, "#f9e2af", fps_texto, "★ 100% ÓPTIMO (Calculado por IA) — Máximo rendimiento y estabilidad."
-        elif porcentaje >= 80:
-            return porcentaje, "#a6e3a1", fps_texto, f"✔ {porcentaje}% RECOMENDABLE — Buen rendimiento, aunque {ideal['version_ideal']} + {ideal['loader_ideal']} da el 100%."
-        elif porcentaje >= 60:
-            return porcentaje, "#fab387", fps_texto, f"⚠ {porcentaje}% EXIGENTE — Posibles tirones por el cuello de botella en {self.cuello_botella.split(' ')[0]}."
-        else:
-            return porcentaje, "#f38ba8", fps_texto, f"⚠ {porcentaje}% NO RECOMENDADO — Saturará tu equipo. Vuelve a {ideal['version_ideal']} + {ideal['loader_ideal']}."
+        fps_texto = f"{max(25, base_fps)} - {max(45, base_fps + 25)} FPS"
+        return porcentaje, color, fps_texto, estado
 
 # ==============================================================================
 # 3. CONEXIÓN A MODRINTH Y MOJANG
@@ -304,7 +287,7 @@ def consultar_mod_modrinth(slug, version_mc, loader_str):
     ruta = f"/v2/project/{slug}/version"
     query = urllib.parse.urlencode({"game_versions": f'["{version_mc}"]', "loaders": f'["{loader_str.lower()}"]'})
     url = f"{base}{ruta}?{query}"
-    headers = {"User-Agent": "OptimizadorMC-IA/5.1"}
+    headers = {"User-Agent": "OptimizadorMC-SE/5.2"}
     req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=12) as resp:
         datos = json.loads(resp.read().decode("utf-8"))
@@ -317,7 +300,7 @@ def consultar_mod_modrinth(slug, version_mc, loader_str):
         return archivos[0] if archivos else None
 
 def obtener_dependencia_loader(version_mc, loader):
-    headers = {"User-Agent": "OptimizadorMC-IA/5.1"}
+    headers = {"User-Agent": "OptimizadorMC-SE/5.2"}
     if loader == "Fabric":
         try:
             url = "https://meta." + "fabricmc.net/v2/versions/loader"
@@ -337,14 +320,14 @@ def obtener_dependencia_loader(version_mc, loader):
 class AppRecomendador:
     def __init__(self, root):
         self.root = root
-        self.root.title("ModRecomenderMC + IA Experta")
+        self.root.title("ModRecomenderMC + Sistema Experto")
         self.root.geometry("720x740")
         self.root.minsize(490, 440)
         self.root.configure(bg="#1e1e2e")
         
         self.hw = detectar_hardware()
-        self.ia = CerebroOptimizacionIA(self.hw)
-        self.ideal = self.ia.generar_diagnostico_completo()
+        self.experto = CerebroSistemaExperto(self.hw)
+        self.ideal = self.experto.generar_diagnostico_completo()
         
         self.hay_internet = True
         self.versiones = self.cargar_todas_las_versiones()
@@ -370,7 +353,7 @@ class AppRecomendador:
         ]
         try:
             url = "https://piston-meta." + "mojang.com"
-            req = urllib.request.Request(url, headers={"User-Agent": "ModRecomenderMC-IA/5.1"})
+            req = urllib.request.Request(url, headers={"User-Agent": "ModRecomenderMC-SE/5.2"})
             with urllib.request.urlopen(req, timeout=5) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 lista_oficial = [
@@ -411,10 +394,10 @@ class AppRecomendador:
 
         self.construir_tab1(self.scrollable_frame)
 
-        # PESTAÑA 2: PANEL DE INTELIGENCIA ARTIFICIAL EXPERTA
+        # PESTAÑA 2: PANEL DEL SISTEMA EXPERTO
         tab2_base = tk.Frame(self.notebook, bg="#1e1e2e")
-        self.notebook.add(tab2_base, text=" 🧠 Diagnóstico IA Experta ")
-        self.construir_tab2_ia(tab2_base)
+        self.notebook.add(tab2_base, text=" 🧠 Diagnóstico Sistema Experto ")
+        self.construir_tab2_experto(tab2_base)
 
     def al_redimensionar(self, event):
         ancho = event.width
@@ -438,7 +421,7 @@ class AppRecomendador:
             frame_off.pack(fill="x", padx=15, pady=4)
             self.lbl_offline = tk.Label(
                 frame_off,
-                text="⚠ Sin conexión a internet: Se cargó la lista interna de versiones. Puedes usar el diagnóstico IA y copiar la lista sin red.",
+                text="⚠ Sin conexión a internet: Se cargó la lista interna de versiones. Puedes usar el diagnóstico experto y copiar la lista sin red.",
                 font=("Segoe UI", 8, "bold"), bg="#3b261e", fg="#fab387", justify="left", wraplength=620
             )
             self.lbl_offline.pack(anchor="w")
@@ -458,11 +441,11 @@ class AppRecomendador:
         # 2. BANNER DORADO
         frame_dorado = tk.Frame(contenedor, bg="#3b331e", highlightbackground="#f9e2af", highlightthickness=2, padx=12, pady=8)
         frame_dorado.pack(fill="x", padx=15, pady=6)
-        tk.Label(frame_dorado, text="★ CONFIGURACIÓN DORADA CALCULADA POR IA (100%) ★", font=("Segoe UI", 10, "bold"), bg="#3b331e", fg="#f9e2af").pack(anchor="w")
+        tk.Label(frame_dorado, text="★ CONFIGURACIÓN DORADA CALCULADA POR SISTEMA EXPERTO (100%) ★", font=("Segoe UI", 10, "bold"), bg="#3b331e", fg="#f9e2af").pack(anchor="w")
         tk.Label(frame_dorado, text=f"Versión recomendada: Minecraft {self.ideal['version_ideal']}   •   Cargador ideal: {self.ideal['loader_ideal']}", font=("Segoe UI", 11, "bold"), bg="#3b331e", fg="#ffe699").pack(anchor="w", pady=(2, 0))
 
         # 3. Selector Libre
-        frame_sel = tk.LabelFrame(contenedor, text=" 2. Elige Versión, Cargador y mira la Predicción IA ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#cdd6f4", padx=10, pady=8)
+        frame_sel = tk.LabelFrame(contenedor, text=" 2. Elige Versión, Cargador y mira la Predicción del Sistema ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#cdd6f4", padx=10, pady=8)
         frame_sel.pack(fill="x", padx=15, pady=4)
 
         fila_controles = tk.Frame(frame_sel, bg="#181825")
@@ -493,7 +476,7 @@ class AppRecomendador:
         self.lbl_indicador.pack(anchor="w", pady=(2, 0))
 
         # 4. Lista de Mods
-        frame_res = tk.LabelFrame(contenedor, text=" 3. Mods Seleccionados por la IA ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#a6e3a1", padx=10, pady=8)
+        frame_res = tk.LabelFrame(contenedor, text=" 3. Mods Seleccionados por el Sistema Experto ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#a6e3a1", padx=10, pady=8)
         frame_res.pack(fill="x", padx=15, pady=4)
 
         self.txt_mods = tk.Text(frame_res, height=8, font=("Segoe UI", 9), bg="#11111b", fg="#cdd6f4", relief="flat", padx=10, pady=8)
@@ -524,8 +507,8 @@ class AppRecomendador:
         self.btn_carpeta = tk.Button(fila_botones, text="⬇ Descargar en carpeta", font=("Segoe UI", 9, "bold"), bg="#a6e3a1", fg="#11111b", relief="flat", padx=8, pady=7, command=self.iniciar_descarga_carpeta)
         self.btn_carpeta.pack(side="left", expand=True, fill="x", padx=(4, 0))
 
-    def construir_tab2_ia(self, contenedor):
-        tk.Label(contenedor, text="🧠 Análisis Interno del Motor Experto IA", font=("Segoe UI", 14, "bold"), bg="#1e1e2e", fg="#cba6f7").pack(pady=(12, 6))
+    def construir_tab2_experto(self, contenedor):
+        tk.Label(contenedor, text="🧠 Análisis Interno del Sistema Experto", font=("Segoe UI", 14, "bold"), bg="#1e1e2e", fg="#cba6f7").pack(pady=(12, 6))
 
         # Puntuaciones de Componentes
         frame_scores = tk.LabelFrame(contenedor, text=" Puntuación de Potencia por Componente (1 a 100) ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#89b4fa", padx=12, pady=10)
@@ -535,7 +518,7 @@ class AppRecomendador:
             ("Procesador (CPU)", self.ideal["score_cpu"], "#a6e3a1"),
             ("Tarjeta Gráfica (GPU)", self.ideal["score_gpu"], "#89b4fa"),
             ("Memoria RAM", self.ideal["score_ram"], "#f9e2af"),
-            ("PUNTAJE GLOBAL IA", self.ideal["puntaje_global"], "#cba6f7")
+            ("PUNTAJE GLOBAL", self.ideal["puntaje_global"], "#cba6f7")
         ]:
             fila = tk.Frame(frame_scores, bg="#181825")
             fila.pack(fill="x", pady=3)
@@ -549,15 +532,15 @@ class AppRecomendador:
         frame_diag.pack(fill="x", padx=15, pady=6)
 
         tk.Label(frame_diag, text=f"• Cuello de botella detectado:\n  {self.ideal['cuello_botella']}", font=("Segoe UI", 9, "bold"), bg="#181825", fg="#f38ba8", justify="left", wraplength=620).pack(anchor="w", pady=(0, 6))
-        tk.Label(frame_diag, text=f"• Razonamiento de la IA:\n  {self.ideal['estrategia']}", font=("Segoe UI", 9), bg="#181825", fg="#cdd6f4", justify="left", wraplength=620).pack(anchor="w")
+        tk.Label(frame_diag, text=f"• Razonamiento del Sistema Experto:\n  {self.ideal['estrategia']}", font=("Segoe UI", 9), bg="#181825", fg="#cdd6f4", justify="left", wraplength=620).pack(anchor="w")
 
-        # Vista previa de options.txt calculado por IA
+        # Vista previa de options.txt calculado
         frame_opt = tk.LabelFrame(contenedor, text=" Configuración Gráfica Calculada (options.txt para .mrpack) ", font=("Segoe UI", 10, "bold"), bg="#181825", fg="#a6e3a1", padx=12, pady=10)
         frame_opt.pack(fill="both", expand=True, padx=15, pady=(6, 15))
 
         txt_opt = tk.Text(frame_opt, height=9, font=("Consolas", 9), bg="#11111b", fg="#a6e3a1", relief="flat", padx=10, pady=8)
         txt_opt.pack(fill="both", expand=True)
-        txt_opt.insert(tk.END, self.ia.generar_options_txt_dinamico())
+        txt_opt.insert(tk.END, self.experto.generar_options_txt_dinamico())
         txt_opt.config(state="disabled")
 
     def restaurar_ideal(self):
@@ -568,14 +551,14 @@ class AppRecomendador:
     def actualizar_pantalla(self):
         ver = self.var_version.get()
         loader = self.var_loader.get()
-        porcentaje, color, fps_texto, estado = self.ia.evaluar_combinacion(ver, loader, self.ideal)
+        porcentaje, color, fps_texto, estado = self.experto.evaluar_combinacion(ver, loader, self.ideal)
         
-        self.lbl_porcentaje.config(text=f"Recomendación IA: {porcentaje}%", fg=color)
+        self.lbl_porcentaje.config(text=f"Recomendación: {porcentaje}%", fg=color)
         self.lbl_fps.config(text=f"FPS estimados (juego solo): {fps_texto}", fg=color)
         self.lbl_indicador.config(text=estado, fg=color)
 
-        self.mods_actuales, nota = self.ia.obtener_mods_ia(ver, loader)
-        self.lbl_nota.config(text=f"Consejo IA: {nota}")
+        self.mods_actuales, nota = self.experto.obtener_mods_experto(ver, loader)
+        self.lbl_nota.config(text=f"Consejo del Sistema: {nota}")
 
         self.txt_mods.config(state="normal")
         self.txt_mods.delete("1.0", tk.END)
@@ -583,7 +566,7 @@ class AppRecomendador:
             self.txt_mods.insert(tk.END, nota)
         else:
             lineas = [f"• {m['nombre']} — {m['desc']}" for m in self.mods_actuales]
-            self.txt_mods.insert(tk.END, f"Mods recomendados por la IA para Minecraft {ver} ({loader}):\n\n" + "\n".join(lineas))
+            self.txt_mods.insert(tk.END, f"Mods recomendados para Minecraft {ver} ({loader}):\n\n" + "\n".join(lineas))
         self.txt_mods.config(state="disabled")
 
     def cambiar_estado_botones(self, estado):
@@ -604,8 +587,8 @@ class AppRecomendador:
             return
 
         incluir_config = messagebox.askyesnocancel(
-            "Configuración Gráfica IA del Modpack",
-            "¿Quieres incluir la CONFIGURACIÓN GRÁFICA ÓPTIMA (options.txt) calculada por la IA (puedes verla en la segunda pestaña)?\n\n"
+            "Configuración Gráfica del Modpack",
+            "¿Quieres incluir la CONFIGURACIÓN GRÁFICA ÓPTIMA (options.txt) calculada por el Sistema Experto (puedes verla en la segunda pestaña)?\n\n"
             "• SÍ: Incluye los ajustes gráficos exactos ya aplicados.\n"
             "• NO: Crea el .mrpack solo con los mods.\n"
             "• CANCELAR: Cancela la operación."
@@ -615,7 +598,7 @@ class AppRecomendador:
 
         ver = self.var_version.get()
         loader = self.var_loader.get()
-        etiqueta = "ConfiguradoIA" if incluir_config else "SoloMods"
+        etiqueta = "ConfiguradoExperto" if incluir_config else "SoloMods"
         ruta_archivo = filedialog.asksaveasfilename(defaultextension=".mrpack", initialfile=f"Optimizacion-{loader}-{ver}-{etiqueta}.mrpack", filetypes=[("Modrinth Modpack", "*.mrpack")])
         if not ruta_archivo:
             return
@@ -647,13 +630,13 @@ class AppRecomendador:
             return
 
         loader_key, loader_ver = obtener_dependencia_loader(ver, loader)
-        manifest = {"formatVersion": 1, "game": "minecraft", "versionId": "1.0.0", "name": f"Optimizacion IA ({loader} {ver})", "summary": "Modpack generado por ModRecomenderMC IA", "files": archivos_index, "dependencies": {"minecraft": ver, loader_key: loader_ver}}
+        manifest = {"formatVersion": 1, "game": "minecraft", "versionId": "1.0.0", "name": f"Optimizacion Experta ({loader} {ver})", "summary": "Modpack generado por ModRecomenderMC Sistema Experto", "files": archivos_index, "dependencies": {"minecraft": ver, loader_key: loader_ver}}
 
         try:
             with zipfile.ZipFile(ruta_archivo, "w", zipfile.ZIP_DEFLATED) as zf:
                 zf.writestr("modrinth.index.json", json.dumps(manifest, indent=2))
                 if incluir_config:
-                    zf.writestr("overrides/options.txt", self.ia.generar_options_txt_dinamico())
+                    zf.writestr("overrides/options.txt", self.experto.generar_options_txt_dinamico())
             aviso = f"\n\n⚠ Omitidos (aún no disponibles en {ver}):\n• " + "\n• ".join(mods_faltantes) if mods_faltantes else ""
             self.root.after(0, lambda: self.lbl_estado.config(text=f"¡Listo! .mrpack creado con {len(archivos_index)} mods."))
             self.root.after(0, lambda: messagebox.showinfo("Modpack Creado", f"Archivo guardado en:\n{ruta_archivo}{aviso}"))
@@ -678,7 +661,7 @@ class AppRecomendador:
         total = len(mods)
         self.root.after(0, lambda: self.progreso.config(maximum=total, value=0))
         exitosos, mods_faltantes = 0, []
-        headers = {"User-Agent": "OptimizadorMC-IA/5.1"}
+        headers = {"User-Agent": "OptimizadorMC-SE/5.2"}
 
         for i, mod in enumerate(mods, start=1):
             self.root.after(0, lambda n=mod["nombre"], idx=i: self.lbl_estado.config(text=f"Descargando ({idx}/{total}): {n}..."))
